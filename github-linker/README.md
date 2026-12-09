@@ -17,10 +17,10 @@ Set all three required values in `.env` (see [examples](.env.example)):
 - `JIRA_URL`: ticket URL with `{ticketNumber}`
 - `DEPLOYMENT_URL`: Deployment URL with `{prId}`
 
-Build using the local `build.mjs` script (ignored by Git; needed separately on a fresh checkout):
+Build the extension using `build.mjs`:
 
 ```sh
 node build.mjs
 ```
 
-[Load or reload the unpacked extension in Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
+- Install the extension in [Chrome](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked) or [Firefox Developer Edition / Nightly](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/#signing-your-add-ons).

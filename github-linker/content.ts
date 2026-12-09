@@ -6,9 +6,6 @@ declare const LINKER_CONFIG: Readonly<{
 
 const ACTIONS_SELECTOR = '[data-testid="diff-comparison-viewer-sticky-header-bar"] :has(> button[data-telemetry-action="pull_requests.merge.view_status"])';
 const TICKET_NUMBER_PLACEHOLDER = '{ticketNumber}';
-const JIRA_PROJECT_PREFIX = LINKER_CONFIG.JIRA_URL.slice(LINKER_CONFIG.JIRA_URL.lastIndexOf('/') + 1)
-	.replace(TICKET_NUMBER_PLACEHOLDER, '');
-const TICKET_PATTERN = new RegExp(`${JIRA_PROJECT_PREFIX}(\\d+)`, 'i');
 
 function getPrId(): string | null {
 	const match = /^\/[^/]+\/([^/]+)\/pull\/(\d+)(?:\/|$)/.exec(globalThis.location.pathname);
@@ -29,10 +26,6 @@ function findBranchElement(): HTMLElement | null {
 	)[1] ?? document.querySelectorAll<HTMLElement>(
 		'[class*="PullRequestHeaderSummary"] a[class^="PullRequestBranchName"]'
 	)[1] ?? document.querySelector<HTMLElement>('.head-ref');
-}
-
-function matchTicketNumber(text: string): string | null {
-	return TICKET_PATTERN.exec(text)?.[1] ?? null;
 }
 
 function addLink(className: string, text: string, href: string | null, iconPath?: string): HTMLAnchorElement | null {
@@ -102,9 +95,9 @@ function addLink(className: string, text: string, href: string | null, iconPath?
 	return link;
 }
 
-function addJiraLink(): Element | null {
+function addJiraLink(ticketPattern: RegExp): Element | null {
 	if (!getPrId()) return null;
-	const ticketNumber = matchTicketNumber(findBranchElement()?.textContent ?? '');
+	const ticketNumber = ticketPattern.exec(findBranchElement()?.textContent ?? '')?.[1];
 	return addLink('jira-link', 'Jira',
 		ticketNumber ? LINKER_CONFIG.JIRA_URL.replaceAll(TICKET_NUMBER_PLACEHOLDER, ticketNumber) : null,
 		// Jira logomark: https://www.iconpik.com/icon/jira
@@ -121,7 +114,12 @@ function addDeploymentLink(prId: string): Element | null {
 
 function init(): void {
 	const prId = getPrId();
+	// Do not load if not on the expected PR page
 	if (!prId) return;
+
+	const jiraProjectPrefix = LINKER_CONFIG.JIRA_URL.slice(LINKER_CONFIG.JIRA_URL.lastIndexOf('/') + 1)
+		.replace(TICKET_NUMBER_PLACEHOLDER, '');
+	const ticketPattern = new RegExp(`${jiraProjectPrefix}(\\d+)`, 'i');
 	const startedAt = Date.now();
 	let linksPresentSince: number | null = null;
 	let initialized = false;
@@ -145,7 +143,7 @@ function init(): void {
 			linksPresentSince = null;
 		}
 
-		const jiraLink = addJiraLink();
+		const jiraLink = addJiraLink(ticketPattern);
 		const deploymentLink = addDeploymentLink(prId);
 		const branchReady = !!findBranchElement()?.textContent?.trim();
 		if (jiraLink && deploymentLink && (initialized || branchReady)) {
