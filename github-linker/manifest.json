@@ -1,0 +1,14 @@
+{
+	"manifest_version": 3,
+	"name": "GitHub PR Linker",
+	"version": "1.3",
+	"description": "Adds Jira ticket and preview deployment links to GitHub pull requests for a configured repository.",
+	"permissions": ["activeTab"],
+	"content_scripts": [
+		{
+			"matches": ["https://github.com/*"],
+			"js": ["content.js"],
+			"run_at": "document_start"
+		}
+	]
+}
