@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 
 const directory = import.meta.dirname;
 const env = parseEnv(readFileSync(`${directory}/.env`, 'utf8'));
@@ -35,3 +35,10 @@ execFileSync('tsc', ['--project', `${directory}/tsconfig.json`, '--noEmitOnError
 const output = `${directory}/content.js`;
 writeFileSync(output, `const LINKER_CONFIG = ${JSON.stringify(config)};\n${readFileSync(output, 'utf8')}`);
 console.log('Built GitHub PR Linker.');
+
+const archive = `${directory}/build.xpi`;
+rmSync(archive, { force: true });
+execFileSync('zip', ['-j', archive, 'manifest.json', 'content.js'], {
+	cwd: directory,
+	stdio: 'inherit',
+});

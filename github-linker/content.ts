@@ -86,6 +86,7 @@ function addLink(className: string, text: string, href: string | null, iconPath?
 		link.href = href;
 		link.removeAttribute('aria-disabled');
 		link.removeAttribute('disabled');
+		link.removeAttribute('tabindex');
 	} else {
 		link.removeAttribute('href');
 		link.setAttribute('aria-disabled', 'true');
@@ -113,34 +114,37 @@ function addDeploymentLink(prId: string): Element | null {
 }
 
 function init(): void {
-	const prId = getPrId();
-	// Do not load if not on the expected PR page
-	if (!prId) return;
-
 	const jiraProjectPrefix = LINKER_CONFIG.JIRA_URL.slice(LINKER_CONFIG.JIRA_URL.lastIndexOf('/') + 1)
 		.replace(TICKET_NUMBER_PLACEHOLDER, '');
 	const ticketPattern = new RegExp(`${jiraProjectPrefix}(\\d+)`, 'i');
-	const startedAt = Date.now();
-	let linksPresentSince: number | null = null;
+	let prId: string | null = null;
+	let startedAt = 0;
 	let initialized = false;
+	let timedOut = false;
 
 	const refresh = (): void => {
-		if (getPrId() !== prId) {
-			clearInterval(intervalId);
+		const currentPrId = getPrId();
+		if (currentPrId !== prId) {
+			prId = currentPrId;
+			startedAt = Date.now();
+			initialized = false;
+			timedOut = false;
 			observer.disconnect();
-			return;
+			if (prId) {
+				observer.observe(document, { childList: true, subtree: true, characterData: true });
+			}
 		}
+		if (!prId || timedOut) return;
 
 		const now = Date.now();
 		const missingLinks = ['jira-link', 'deployment-link'].filter(name =>
 			!document.querySelector(`${ACTIONS_SELECTOR} .${name}`));
-		if (missingLinks.length) {
-			if (linksPresentSince !== null) {
-				console.warn('[GitHub PR Linker] Links disappeared; rebuilding.', {
-					url: globalThis.location.href, missingLinks
-				});
-			}
-			linksPresentSince = null;
+		if (initialized && missingLinks.length) {
+			console.warn('[GitHub PR Linker] Links disappeared; rebuilding.', {
+				url: globalThis.location.href, missingLinks
+			});
+			initialized = false;
+			startedAt = now;
 		}
 
 		const jiraLink = addJiraLink(ticketPattern);
@@ -148,7 +152,6 @@ function init(): void {
 		const branchReady = !!findBranchElement()?.textContent?.trim();
 		if (jiraLink && deploymentLink && (initialized || branchReady)) {
 			initialized = true;
-			linksPresentSince ??= now;
 			observer.disconnect();
 		}
 
@@ -160,18 +163,15 @@ function init(): void {
 					: !jiraLink || !deploymentLink ? 'Native header button template not found'
 						: 'Head branch text not found'
 			});
-			clearInterval(intervalId);
-			observer.disconnect();
-		} else if (linksPresentSince !== null && now - linksPresentSince >= 10_000) {
-			clearInterval(intervalId);
+			timedOut = true;
 			observer.disconnect();
 		}
 	};
 
 	// Catch the header and branch as soon as they arrive, including during HTML parsing.
 	const observer = new MutationObserver(refresh);
-	observer.observe(document, { childList: true, subtree: true, characterData: true });
-	const intervalId = setInterval(refresh, 500);
+	// GitHub can navigate between lists and PRs without rerunning content scripts.
+	setInterval(refresh, 500);
 	refresh();
 }
 
